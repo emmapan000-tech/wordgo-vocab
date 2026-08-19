@@ -1,0 +1,4 @@
+# 临时/本地文件不上云
+_fetch_phonetic_final.py
+phonetics_cache.json
+start_local.bat

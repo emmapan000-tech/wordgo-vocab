@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>单词Go! · 艾宾浩斯</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+    --line:#e5e7eb; --brand:#2563eb; --brand-d:#1d4ed8; --ok:#16a34a;
+    --bad:#dc2626; --warn:#d97706; --soft:#eff6ff;
+    --peach-bg:#fff7ee; --peach-line:#f5d9bd; --peach-text:#7c3a1d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.6;padding:18px}
+  .wrap{max-width:920px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+
+  /* 同步设置卡片（复刻旧版样式） */
+  #syncCard{background:var(--peach-bg);border:1px solid var(--peach-line);
+    border-radius:14px;padding:18px;margin-bottom:14px;color:var(--peach-text)}
+  #syncCard h3{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:6px}
+  #syncCard .intro{font-size:13px;color:#7c5538;margin-bottom:14px;line-height:1.6}
+  #syncCard code{background:rgba(124,58,29,.08);padding:1px 6px;border-radius:5px;
+    font-size:12px;color:var(--peach-text)}
+  #syncCard label{font-size:13px;color:#7c5538;display:block;margin:10px 0 4px}
+  #syncCard input[type=text]{width:100%;padding:9px 12px;border:1px solid #e8c9a8;
+    border-radius:8px;font-size:14px;background:#fff;font-family:inherit;color:var(--ink)}
+  #syncCard input[type=text]:focus{outline:none;border-color:#e08b4d}
+  #syncCard .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  #syncCard .btns button{padding:7px 14px;border-radius:8px;font-size:13px;
+    cursor:pointer;font-family:inherit;border:1px solid #e8c9a8;background:#fff;color:var(--peach-text)}
+  #syncCard .btns button:hover{background:#fbeedc}
+  #syncCard .btns button.primary{background:#e08b4d;color:#fff;border-color:#e08b4d}
+  #syncCard .btns button.primary:hover{background:#c97437}
+  #syncStatus{margin-top:12px;font-size:13px;color:var(--peach-text)}
+  #syncStatus .kind{font-weight:600;margin-right:6px}
+  #syncStatus.ok .kind{color:#15803d}
+  #syncStatus.err .kind{color:#b91c1c}
+  #syncStatus.loading .kind{color:#b45309}
+  #syncStatus.idle .kind{color:#7c5538}
+  #syncPath{font-size:12px;color:#9a6f4d;margin-top:4px;font-family:Menlo,Consolas,monospace}
+  #syncCard .warn{margin-top:10px;font-size:12px;color:#b34b1f;
+    background:#fde7d4;padding:6px 10px;border-radius:6px;display:flex;align-items:center;gap:6px}
+  #syncCard .teacherbar{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    margin:4px 0 10px;padding:8px 10px;border-radius:8px;background:rgba(124,58,29,.07);border:1px dashed #e8c9a8}
+  #syncCard .lockbadge{font-size:12px;color:#7c5538;font-weight:600}
+  #syncCard .btn-teacher{padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer;
+    font-family:inherit;border:1px solid #e08b4d;background:#fff;color:#c97437}
+  #syncCard .btn-teacher:hover{background:#fbeedc}
+  #syncCard input[type=text]:disabled{background:#f3ece4;color:#9a8a7a;cursor:not-allowed}
+
+  /* 右上角折叠同步面板 */
+  #syncToggle{position:fixed;top:14px;right:14px;z-index:60;width:42px;height:42px;border-radius:10px;
+    border:1px solid var(--line);background:#fff;font-size:19px;line-height:1;cursor:pointer;
+    box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--ink)}
+  #syncToggle:hover{background:#f3f4f6}
+  #syncPanel{position:fixed;top:66px;right:14px;z-index:60;width:340px;max-width:calc(100vw - 28px);
+    background:var(--peach-bg);border:1px solid var(--peach-line);border-radius:14px;overflow:hidden;
+    color:var(--peach-text);box-shadow:0 8px 28px rgba(0,0,0,.15)}
+  #syncPanelHead{padding:13px 16px;font-size:15px;font-weight:600;cursor:pointer;display:flex;
+    align-items:center;gap:6px;user-select:none}
+  #syncPanelHead:hover{background:rgba(124,58,29,.06)}
+  #syncPanelHead.open #syncChev{transform:rotate(90deg)}
+  #syncChev{transition:transform .15s;font-size:12px;color:#9a6f4d;display:inline-block}
+  #syncPanelBody{padding:0}
+  #syncPanelBody #syncCard{border:none;background:transparent;margin:0;padding:14px 16px 16px}
+  @media (max-width:520px){ body{padding-top:60px} #syncPanel{top:60px} }
+
+  /* 原有卡片样式 */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{padding:8px 16px;border:1px solid var(--line);border-radius:999px;
+    background:#fff;cursor:pointer;font-size:14px;color:var(--muted)}
+  .tab.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+  label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
+  input[type=text],select{width:100%;padding:10px 12px;border:1px solid var(--line);
+    border-radius:10px;font-size:15px;font-family:inherit;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{background:var(--brand);color:#fff;border:none;border-radius:10px;
+    padding:11px 18px;font-size:15px;cursor:pointer;font-family:inherit}
+  .btn:hover{background:var(--brand-d)}
+  .btn-ghost{background:#fff;color:var(--brand);border:1px solid var(--brand);
+    border-radius:10px;padding:9px 14px;cursor:pointer;font-size:14px;font-family:inherit}
+  .btn-sm{padding:5px 10px;font-size:13px}
+  .hidden{display:none}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;
+    background:var(--soft);color:var(--brand);margin-left:6px}
+  .word-big{font-size:40px;font-weight:700;letter-spacing:.5px;margin:6px 0}
+  .phonetic{font-family:"Cambria Math","Segoe UI Symbol",Menlo,Consolas,monospace;color:#6b21a8;
+    font-size:18px;letter-spacing:.2px;margin:2px 0 6px}
+  .speak-btn{display:inline-flex;align-items:center;gap:4px;background:#fff;
+    border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;
+    cursor:pointer;color:var(--brand);font-family:inherit;vertical-align:middle}
+  .speak-btn:hover{background:var(--soft)}
+  .speak-btn:active{transform:scale(.95)}
+  .speak-btn .glyph{font-size:14px;line-height:1}
+  .meta{color:var(--muted);font-size:14px;margin-bottom:10px}
+  .feedback{padding:10px 12px;border-radius:10px;margin-top:10px;font-size:14px}
+  .feedback.ok{background:#dcfce7;color:#166534}
+  .feedback.no{background:#fee2e2;color:#991b1b}
+  .feedback.flash{font-size:22px;text-align:center;padding:14px 12px;animation:wmb-flash 380ms ease-out}
+  @keyframes wmb-flash{0%{opacity:0;transform:scale(.6)}30%{opacity:1;transform:scale(1.15)}100%{opacity:1;transform:scale(1)}}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:13px}
+  .err-word{color:var(--bad);font-size:12px;display:block}
+  .mk{font-weight:700;font-size:16px;text-align:center;width:28px}
+  .mk.ok{color:#1a9e57}
+  .mk.no{color:var(--bad)}
+  .muted{color:var(--muted)}
+  .progress{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+  .progress>i{display:block;height:100%;background:var(--brand)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat{background:var(--soft);border-radius:10px;padding:12px;text-align:center}
+  .stat b{font-size:22px;display:block}
+  .stat span{font-size:12px;color:var(--muted)}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .stu{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+  .stu h4{margin:0 0 4px;font-size:15px}
+  .tag{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--brand);margin-right:6px;display:inline-block;line-height:1.6}
+  .tag.bad{background:#fee2e2;color:#991b1b}
+  .tag.ok{background:#dcfce7;color:#166534}
+  .stu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .stu-name{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .stu-name .real{color:var(--muted);font-weight:normal;font-size:13px}
+  .stu-stats{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+  .stu-actions{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+  .stu-preview{margin-top:8px;color:var(--bad);font-size:13px;line-height:1.6}
+  .stu-preview .err-word{display:inline-block;margin-right:10px}
+  .stu-preview .more{cursor:pointer;color:var(--brand);font-weight:600}
+  /* 学生详情弹层（HTML5 <dialog>，自带 Esc 关闭 + 背景遮罩） */
+  dialog#stuModal{border:none;border-radius:14px;padding:0;max-width:760px;width:calc(100% - 32px);box-shadow:0 12px 50px rgba(0,0,0,.25);background:#fff}
+  dialog#stuModal::backdrop{background:rgba(15,23,42,.45)}
+  .modal-head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:var(--soft)}
+  .modal-head .title{font-weight:700;font-size:16px}
+  .modal-body{padding:14px 18px;max-height:70vh;overflow-y:auto}
+  .modal-body h4{margin:14px 0 6px;font-size:14px;color:var(--brand)}
+  .modal-body .err-row{background:#fef2f2;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13px;line-height:1.6}
+  .modal-body .err-row .word{font-weight:700;color:var(--bad)}
+  .modal-body .err-row .meaning{color:var(--muted);font-size:12px;margin-left:4px}
+  .modal-body .err-row .error-list{margin-top:4px}
+  .modal-body .err-row .error-list .lbl{display:inline-block;background:#fde7e7;border:1px solid #fca5a5;color:#991b1b;padding:1px 7px;border-radius:6px;margin:2px 4px 2px 0;font-size:12px}
+  .modal-body .ok-row{background:#f0fdf4;border-radius:8px;padding:6px 10px;margin-bottom:4px;font-size:13px;color:#166534;display:flex;justify-content:space-between;align-items:center}
+  .modal-body .ok-row .word{font-weight:700;color:#166534}
+  .modal-body .ok-row .meta{font-size:11px;color:var(--muted)}
+  .modal-body .empty{padding:10px;color:var(--muted);font-size:13px;text-align:center}
+  .modal-close{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 12px;cursor:pointer;font-size:13px}
+  .modal-close:hover{background:var(--line)}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>单词Go! <span class="pill">艾宾浩斯遗忘曲线</span></h1>
+  <div class="sub">人教版高中英语 必修一~选修四 全册词库 · 每日 30 词 · 自动排程新词与复习词</div>
+
+  <!-- ============ 跨设备云同步：右上角折叠 ============ -->
+  <button id="syncToggle" aria-label="同步设置">☰</button>
+  <div id="syncPanel" class="hidden">
+    <div id="syncPanelHead">☁️ 跨设备云同步 <span id="syncChev">▸</span></div>
+    <div id="syncPanelBody" class="hidden">
+      <div id="syncCard">
+        <p class="intro">用 Firebase 实时数据库做中转：两端填同一数据库地址 + 同一房间口令即自动互同步（已默认填好，老师可改）。地址以 <code>.firebasedatabase.app</code> 结尾。</p>
+
+        <div class="teacherbar">
+          <span id="lockBadge" class="lockbadge">🔒 学生模式（配置已锁定）</span>
+          <button id="btnTeacher" type="button">🔧 老师设置</button>
+        </div>
+
+        <label>数据库地址</label>
+        <input type="text" id="cfgUrl" autocomplete="off" disabled>
+
+        <label>房间口令（自定义短字符串）</label>
+        <input type="text" id="cfgRoom" autocomplete="off" disabled>
+
+        <div class="btns">
+          <button id="btnSyncStart" class="primary">启动同步</button>
+          <button id="btnSyncSave">保存并连接</button>
+          <button id="btnSyncFlush">立即同步</button>
+        </div>
+
+        <div id="syncStatus" class="idle"><span class="kind">未连接</span><span class="msg"></span></div>
+        <div id="syncPath">本端同步路径：（连接后显示）</div>
+        <div class="warn">⚠️ 电脑与手机须用同一房间口令，否则互不可见。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tabHome" onclick="WMB.show('home')">今日测试</div>
+    <div class="tab" id="tabResult" onclick="WMB.show('result')">结果总览</div>
+  </div>
+
+  <!-- ============ HOME ============ -->
+  <div id="home">
+    <div class="card" id="homeForm">
+      <label>你的学号 / 口令（老师分配的专属代号，跨设备进度靠它累积）</label>
+      <input type="text" id="nameInput" placeholder="例如：emma01" autocomplete="off">
+
+      <label style="margin-top:8px">真实姓名 / 备注（<b>可选</b>，仅用于老师在全班看板里对你"对得上人"，本地和云端都不参与其他用途）</label>
+      <input type="text" id="realNameInput" placeholder="例如：张三（不填就只显示学号）" autocomplete="off" maxlength="20"
+             oninput="this.dataset.touched='1'">
+      <div class="note">为防止别人拿到链接就误用你的身份，每次打开链接这里都是空的，<b>请填写自己的学号后再开始测试</b>。同一学号在电脑/手机都能自动同步。</div>
+
+      <label>测试范围</label>
+      <select id="rangeSel"></select>
+
+      <label>测试模式</label>
+      <div class="row">
+        <select id="modeSel" style="max-width:260px">
+          <option value="cn">看词想义（看英文→写中文）</option>
+          <option value="en">看义拼词（看中文→写英文）</option>
+        </select>
+      </div>
+
+      <div id="dailyInfo" class="note"></div>
+      <div id="homeSyncState" class="muted" style="margin-top:6px;font-size:12px"></div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="btn" onclick="WMB.startTest()">开始今日测试（30 词）</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="testCard">
+      <div class="row" style="justify-content:space-between">
+        <div class="meta" id="testProgress">第 1 / 30 词</div>
+        <div class="meta" id="testModeLabel"></div>
+      </div>
+      <div class="progress"><i id="progBar" style="width:0%"></i></div>
+
+      <div id="qFront"></div>
+      <input type="text" id="qInput" placeholder="在此输入答案，回车提交" autocomplete="off"
+        onkeydown="if(event.key==='Enter')WMB.submitAnswer()">
+
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="btn" onclick="WMB.submitAnswer()">提交</button>
+        <button type="button" class="btn-ghost" onclick="WMB.markUnknown()">不认识</button>
+      </div>
+
+      <div id="qAns" class="feedback hidden"></div>
+      <div class="row hidden" id="nextRow" style="margin-top:10px">
+        <button class="btn-ghost" onclick="WMB.nextWord()">下一词 →</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="testDone">
+      <h3 style="margin-top:0">本轮完成 🎉</h3>
+      <div id="doneSummary"></div>
+      <div class="note" id="cloudNote"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn-ghost" onclick="WMB.show('result')">看结果总览</button>
+        <button class="btn-ghost" onclick="WMB.show('home')">返回首页</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ RESULT ============ -->
+  <div id="result" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0">我的掌握概况</h3>
+      <div class="grid" id="myStats"></div>
+      <div class="note" id="syncState"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">错词集 <span class="muted" id="wrongCount" style="font-size:13px"></span></h3>
+      <div id="wrongList"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">已掌握单词列表 <span class="muted" id="knownCount" style="font-size:13px"></span></h3>
+      <div id="knownList"></div>
+    </div>
+
+    <div id="cloudLocked" class="card hidden">
+      <h3 style="margin-top:0">📊 全班进度看板</h3>
+      <div class="muted">该看板仅教师可见。老师点右上角 ☰ → 🔧 老师设置，输入 PIN 解锁后即可查看全班实时进度与错词。</div>
+    </div>
+
+    <div class="card" id="cloudCard">
+      <h3 style="margin-top:0">👥 全部学生进度（云端实时 · 教师可见）</h3>
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <div class="note" id="cloudHint">云端实时同步已启用，老师看板即时更新。</div>
+        <button class="btn-ghost btn-sm" onclick="WMB.refreshCloud()">刷新</button>
+      </div>
+      <div id="cloudList"><div class="muted">暂无数据（连接后实时刷新）</div></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">数据备份</h3>
+      <div class="row">
+        <button class="btn-ghost" onclick="WMB.exportJSON()">导出我的进度 (JSON)</button>
+        <button class="btn-ghost" onclick="document.getElementById('imp').click()">导入进度</button>
+        <input type="file" id="imp" accept=".json" class="hidden" onchange="WMB.importJSON(event)">
+      </div>
+      <div class="note">本地数据存在本浏览器；换设备请用导出/导入迁移。云端同步由老师看板统一查看。</div>
+    </div>
+  </div>
+</div>
+
+<!-- 学生详情弹层：老师模式下点击"查看详情"打开，展示该学号完整数据 -->
+<dialog id="stuModal">
+  <div class="modal-head">
+    <div class="title" id="stuModalTitle">学生详情</div>
+    <button class="modal-close" onclick="document.getElementById('stuModal').close()">关闭</button>
+  </div>
+  <div class="modal-body" id="stuModalBody">加载中…</div>
+</dialog>
+
+<!-- 词库（自动生成自 xlsx 的「全部单词」分表） -->
+<script src="words_data.js"></script>
+<!-- 本地自托管 Firebase 兼容 SDK（避免 gstatic 在大陆加载失败） -->
+<script src="lib/firebase-app-compat.js"></script>
+<script src="lib/firebase-database-compat.js"></script>
+<script>
+/* 全局错误捕获：防止单个 throw 阻断后续点击/同步 */
+window.addEventListener("error", function(ev){ try {
+  console.warn("[wmb] global error:", ev.error || ev.message);
+  var existing = document.getElementById("__wmb_errbox");
+  if(!existing){
+    existing = document.createElement("div");
+    existing.id = "__wmb_errbox";
+    existing.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5;border-radius:8px;padding:8px 10px;font-size:12px;font-family:Menlo,Consolas,monospace;max-height:160px;overflow:auto";
+    document.body.appendChild(existing);
+  }
+  var msg = (ev.error && (ev.error.message||ev.error.toString())) || ev.message || "未知错误";
+  existing.textContent = "⚠ " + msg + (ev.filename ? " @ " + ev.filename + ":" + ev.lineno : "") + "\n\n（这只是一次提示，不影响刷新页面重试）";
+  setTimeout(function(){ try { existing.remove(); } catch(_){} }, 6000);
+} catch(_){} });
+
+/* =========================================================
+   同步设置由前端用户填写：数据库地址 + 房间口令
+   路径格式：rooms/{房间口令}/students/{学号}
+   学号 = 老师分配的专属代号，作为跨设备稳定身份与可见性过滤依据
+   ========================================================= */
+
+/* ---------- 词库由 words_data.js 提供（该文件定义 const WORDS） ---------- */
+var W = (typeof WORDS !== "undefined") ? WORDS : [];
+var WMAP = {}; W.forEach(function(x){ WMAP[x.word] = x; }); // 词→释义/词性/出处 速查
+var DB = loadDB();      // 初始空 DB（不预填任何学号的数据；学生的"上次学号"只用来回填输入框，不会自动接管本地库）
+
+function loadDB(name){
+  name = (name||"").trim();
+  if(!name) return { name:"", realName:"", words:{}, daily:{}, wrong:{}, settings:{} };
+  try{
+    var s = localStorage.getItem("wmb_v5_"+name);
+    if(s){
+      var d = JSON.parse(s);
+      d.name=name; d.realName=d.realName||""; d.words=d.words||{}; d.daily=d.daily||{}; d.wrong=d.wrong||{}; d.settings=d.settings||{};
+      // 一次性清洗历史污染：
+      //   1) 剥除 label 是 object/数组/null/空串/纯空白/含"[object Object]"的 entry
+      //   2) 剩余 entry 按 (label, date) 去重，同 label+date 只留第一条（消除多条同答次的视觉重复）
+      var fixed = 0;
+      function cleanErrorEntry(e){
+        if(e == null) return null;
+        var lbl;
+        if(typeof e === "object"){
+          if(!e.label || typeof e.label !== "string") return null;
+          lbl = e.label;
+        } else {
+          lbl = String(e || "");
+        }
+        if(!lbl.replace(/\s+/g,"").trim()) return null;            // 空串/纯空白
+        if(lbl.indexOf("[object Object]") >= 0) return null;        // 历史 toString 字面污染
+        return typeof e === "object"
+          ? { label: lbl, date: e.date ? String(e.date) : "" }
+          : { label: lbl, date: "" };
+      }
+      Object.keys(d.wrong).forEach(function(k){
+        var w = d.wrong[k]; if(!w || !Array.isArray(w.errors)) return;
+        var before = w.errors.length;
+        var cleaned = w.errors.map(cleanErrorEntry).filter(Boolean);
+        // (label, date) 去重，保留首条
+        var seen = {}, dedup = [];
+        for(var i=0;i<cleaned.length;i++){
+          var e = cleaned[i], key = e.label+"|"+(e.date||"");
+          if(seen[key]) continue;
+          seen[key] = 1;
+          dedup.push(e);
+        }
+        w.errors = dedup;
+        if(w.errors.length !== before) fixed += (before - w.errors.length);
+      });
+      if(fixed){
+        try { localStorage.setItem("wmb_v5_"+name, JSON.stringify(d)); } catch(_){}
+        console.log("[wmb] cleaned "+fixed+" polluted/duplicate error entries for "+name);
+      }
+      return d;
+    }
+  }catch(e){}
+  return { name:name, realName:"", words:{}, daily:{}, wrong:{}, settings:{} };
+}
+function saveDB(){
+  if(DB.name) localStorage.setItem("wmb_v5_"+DB.name, JSON.stringify(DB));
+}
+/* 记忆"上次输入的学号"（仅用于首页输入框自动回填，与 DB.name 解耦；避免"输入框空却像在测 Emma04"的误用） */
+function recallLastCode(){
+  try { return (localStorage.getItem("wmb_last_code")||"").trim(); } catch(e){ return ""; }
+}
+function rememberLastCode(code){
+  code = (code||"").trim();
+  try {
+    if(code) localStorage.setItem("wmb_last_code", code);
+    else localStorage.removeItem("wmb_last_code");
+  } catch(e){}
+}
+/* 学号切换：把当前 DB 保存到旧学号名下，再载入新学号的数据（云端合并仍在 startTest 里做） */
+function switchCode(newCode){
+  newCode = (newCode||"").trim();
+  if(!newCode) return;
+  if(DB.name && DB.name !== newCode) saveDB();   // 当前有别的学号在用，先存
+  DB = loadDB(newCode);
+  var nm = document.getElementById("nameInput"); if(nm) nm.value = newCode;
+  saveDB();
+}
+
+function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+
+/* ---------- 艾宾浩斯间隔（天） ---------- */
+var INTERVALS = [0,1,2,4,7,15,30];
+function wordRec(w){ return DB.words[w] || (DB.words[w]={box:0,due:todayStr(),last:"",wrong:0,status:"new"}); }
+
+/* ---------- 答案判定 ---------- */
+function normCn(s){ return (s||"").trim().replace(/[。，、；;,.　\s]+$/,"").replace(/^[。，、；;,.　\s]+/,"").trim(); }
+function matchChinese(inp, meaning){
+  var n1 = normCn(inp); if(!n1) return false;
+  var toks = (meaning||"").split(/[；;,、/]/).map(normCn).filter(Boolean);
+  if(!toks.length) return false;
+  for(var i=0;i<toks.length;i++){ if(toks[i].toLowerCase()===n1.toLowerCase()) return true; }
+  if(n1.length>=2){ for(var j=0;j<toks.length;j++){ if(toks[j].indexOf(n1)>=0||n1.indexOf(toks[j])>=0) return true; } }
+  return false;
+}
+function normEn(s){ return (s||"").trim().toLowerCase().replace(/[\s.]/g,"").replace(/-/g,"").replace(/'/g,""); }
+function matchEnglish(inp, word){
+  var n1 = normEn(inp); if(!n1) return false;
+  return n1 === normEn(word);
+}
+
+/* ---------- 选书范围 ---------- */
+function books(){ var s={}; W.forEach(function(w){ s[w.book]=1; }); return Object.keys(s); }
+
+/* ---------- 构建每日 30 词（到期复习优先 + 新词补足） ---------- */
+function buildDaily(range){
+  var t = todayStr();
+  var pool = (range==="__all__") ? W : W.filter(function(w){ return w.book===range; });
+  var due=[], fresh=[];
+  pool.forEach(function(w){
+    var r = DB.words[w.word];
+    if(r && r.status!=="known"){
+      if(r.due<=t) due.push(w); else fresh.push(w);
+    } else if(!r){ fresh.push(w); }
+  });
+  var seen={}, out=[];
+  due.concat(fresh).forEach(function(w){ if(!seen[w.word]){ seen[w.word]=1; out.push(w); } });
+  return out.slice(0,30);
+}
+
+/* ---------- 测试流程 ---------- */
+var SESSION = null;
+function startTest(){
+  var nmEl = document.getElementById("nameInput");
+  var rnEl = document.getElementById("realNameInput");
+  var code = (nmEl ? nmEl.value : "").trim();
+  var rn   = (rnEl ? rnEl.value : "").trim();
+  if(!code){ alert("请先填学号/口令"); if(nmEl) nmEl.focus(); return; }
+  rememberLastCode(code);                       // 哪怕后来切了别的身份，下次回来输入框仍记得这个学号
+  // 学号切换：若与当前不同，先把当前 DB 存到旧学号名下，再载入新学号的本地数据
+  if(DB.name !== code){ switchCode(code); }
+  // 真实姓名：始终以本端输入为准，写入 DB（持久化到本地；如果连了云端，会随下次 flushNow 上传）
+  DB.realName = rn;
+  saveDB();
+  var range = document.getElementById("rangeSel").value;
+  var mode = document.getElementById("modeSel").value;
+  var list = buildDaily(range);
+  if(!list.length){ alert("当前范围没有可测词啦，换一个范围试试"); return; }
+
+  // 云端已连接：先把该学号已有的云端进度合并进本机（跨设备叠加，而不是覆盖）
+  if(!syncReady){ DB.name = code; saveDB(); proceedStartTest(code, range, mode, list); return; }
+  var key = safeKey(code);
+  studentsRef.child(key).once("value", function(snap){
+    var rec = snap.val();
+    if(rec){
+      var fromOther = rec.deviceId && rec.deviceId !== deviceId;
+      var changed = mergeCloudIntoLocal(rec);
+      if(changed && fromOther){
+        list = buildDaily(range); // 合并后重新排程（可能已接触更多词）
+        alert("已合并学号「"+code+"」在另一台设备上的进度（共接触 "+Object.keys(DB.words).length+" 词），继续。");
+      }
+    }
+    DB.name = code; saveDB();
+    proceedStartTest(code, range, mode, list);
+  });
+}
+
+/* 把云端某学号的记录合并进本机：跨设备叠加，以更靠后的进度为准 */
+function mergeCloudIntoLocal(rec){
+  if(!rec) return false;
+  var changed = false;
+  if(rec.words){
+    Object.keys(rec.words).forEach(function(k){
+      var c = rec.words[k]; if(!c) return;
+      var l = DB.words[k];
+      if(!l){ DB.words[k] = c; changed = true; }
+      else {
+        if((c.box||0) > (l.box||0)){ l.box = c.box; changed = true; }
+        if(c.status==="known" && l.status!=="known"){ l.status="known"; changed = true; }
+        if((c.due||"") > (l.due||"")){ l.due = c.due; changed = true; }
+        if((c.wrong||0) > (l.wrong||0)){ l.wrong = c.wrong; changed = true; }
+      }
+    });
+  }
+  if(rec.daily){ Object.keys(rec.daily).forEach(function(d){ if(!DB.daily[d]) DB.daily[d] = rec.daily[d]; }); changed = true; }
+  if(rec.wrong){
+    // 工具：把云端 errors 数组里的每个元素归一化成 {label, date}；老数据是字符串，新数据是 {label,date}
+    function normalizeErr(lbl){
+      var rawLbl, rawDate;
+      if(lbl && typeof lbl === "object"){
+        rawLbl = (typeof lbl.label === "string") ? lbl.label : String(lbl.label || "");
+        rawDate = (lbl.date != null) ? String(lbl.date) : "";
+      } else {
+        rawLbl = String(lbl || "");
+        rawDate = "";
+      }
+      // 读取时过滤历史污染：label 为空/纯空白/含 "[object Object]" 的整条丢弃（只读过滤，绝不改动云端存储）
+      var s = rawLbl.replace(/\s+/g, "");
+      if(!s || s.indexOf("[object Object]") >= 0) return null;
+      return { label: rawLbl, date: rawDate };
+    }
+    rec.wrong.forEach(function(w){
+      var k = w.word; if(!k) return;
+      var l = DB.wrong[k];
+      if(!l){
+        DB.wrong[k] = {
+          book:w.book, unit:w.unit, pos:w.pos, meaning:w.meaning,
+          wrong: w.wrong||0,
+          errors: (w.errors||[]).map(normalizeErr).filter(Boolean)
+        };
+        changed = true;
+      } else {
+        l.wrong = Math.max(l.wrong||0, w.wrong||0);
+        (w.errors||[]).map(normalizeErr).filter(Boolean).forEach(function(ne){
+          // 去重：同 label+date 不重复入
+          if(!l.errors.some(function(e){ return e.label===ne.label && e.date===ne.date; })){
+            l.errors.push(ne);
+            changed = true;
+          }
+        });
+        if(l.errors.length>20) l.errors = l.errors.slice(-20);
+      }
+    });
+  }
+  if(changed) saveDB();
+  return changed;
+}
+function proceedStartTest(code, range, mode, list){
+  SESSION = { list:list, idx:0, mode:mode, correct:0, total:list.length, marks:{}, detail:[] };
+  document.getElementById("home").querySelectorAll(".card").forEach(function(c){ if(c.id!=="testCard"&&c.id!=="testDone") c.classList.add("hidden"); });
+  document.getElementById("testDone").classList.add("hidden");
+  document.getElementById("testCard").classList.remove("hidden");
+  renderQuestion();
+}
+
+function renderQuestion(){
+  var w = SESSION.list[SESSION.idx];
+  document.getElementById("testProgress").textContent = "第 "+(SESSION.idx+1)+" / "+SESSION.total+" 词";
+  document.getElementById("progBar").style.width = (SESSION.idx/SESSION.total*100)+"%";
+  document.getElementById("testModeLabel").textContent = SESSION.mode==="cn" ? "看词想义" : "看义拼词";
+  var front = document.getElementById("qFront");
+  var inp = document.getElementById("qInput");
+  document.getElementById("qAns").classList.add("hidden");
+  document.getElementById("nextRow").classList.add("hidden");
+  inp.value=""; inp.disabled=false;
+  var phonetic = (WMAP[w.word] && WMAP[w.word].phonetic) ? esc(WMAP[w.word].phonetic) : "";
+  var audio = (WMAP[w.word] && WMAP[w.word].audio) ? esc(WMAP[w.word].audio) : "";
+  var speakBtn = '<button type="button" class="speak-btn" onclick="WMB.speakWord(\''+esc(w.word)+'\',\''+audio+'\')" title="点我听发音">🔊</button>';
+  if(SESSION.mode==="cn"){
+    front.innerHTML = '<div class="word-big">'+esc(w.word)+'</div>'+
+      (phonetic?('<div class="phonetic">['+phonetic+'] '+speakBtn+'</div>'):speakBtn)+
+      '<div class="meta">'+esc(w.pos||"")+'</div>';
+    inp.placeholder = "写出中文意思，回车提交";
+  } else {
+    // 看义拼词：英文单词被隐藏，但仍显示音标便于核对 + 提供喇叭按钮
+    front.innerHTML = '<div class="meta">'+esc(w.pos||"")+'</div>'+
+      (phonetic?('<div class="phonetic">'+speakBtn+' ['+phonetic+']</div>'):speakBtn)+
+      '<div class="word-big" style="font-size:26px">'+esc(w.meaning)+'</div>';
+    inp.placeholder = "写出英文单词，回车提交";
+  }
+  inp.focus();
+}
+
+function submitAnswer(){
+  try {
+    if(!SESSION) return;
+    var w = SESSION.list[SESSION.idx];
+    var inp = document.getElementById("qInput").value;
+    var ok, correct_text;
+    if(SESSION.mode==="cn"){ ok = matchChinese(inp, w.meaning); correct_text = w.meaning; }
+    else { ok = matchEnglish(inp, w.word); correct_text = w.word+"  ["+w.pos+"]  "+w.meaning; }
+    recordResult(w, ok?"known":(inp.trim()?"fuzzy":"unknown"), SESSION.mode, inp.trim());
+    // 每答完一题即上传（实时看板看到进度）——失败不能阻断 UI
+    try { if(syncReady) flushNow(true); } catch(_){}
+    if(ok){
+      // 答对：闪一下 ✓ 立刻自动下一题，省掉一次手动点击
+      var fb = document.getElementById("qAns");
+      fb.className = "feedback ok flash";
+      fb.textContent = "✓";
+      document.getElementById("nextRow").classList.add("hidden");
+      document.getElementById("qInput").disabled = true;
+      setTimeout(function(){ if(SESSION) nextWord(); }, 380);
+    } else {
+      showAnswer(false, correct_text, inp.trim());
+    }
+  } catch(err) {
+    console.error("[wmb] submitAnswer:", err);
+    try {
+      var fb = document.getElementById("qAns");
+      fb.className = "feedback no";
+      fb.textContent = "（提交时出错：" + (err && err.message || err) + "）";
+      fb.classList.remove("hidden");
+    } catch(_){}
+  }
+}
+function markUnknown(){
+  try {
+    if(!SESSION) return;
+    var w = SESSION.list[SESSION.idx];
+    recordResult(w, "unknown", SESSION.mode, "");
+    try { if(syncReady) flushNow(true); } catch(_){}
+    showAnswer(false, SESSION.mode==="cn"? w.meaning : (w.word+"  ["+w.pos+"]  "+w.meaning), "（不认识）");
+  } catch(err) {
+    console.error("[wmb] markUnknown:", err);
+    try {
+      var fb = document.getElementById("qAns");
+      fb.className = "feedback no";
+      fb.textContent = "（操作出错：" + (err && err.message || err) + "）";
+      fb.classList.remove("hidden");
+    } catch(_){}
+  }
+}
+function showAnswer(ok, correct, input){
+  var box = document.getElementById("qAns");
+  box.classList.remove("hidden");
+  if(ok){
+    box.className="feedback ok";
+    box.textContent="✓ 正确！"+(input?("（你的答案："+input+"）"):"");
+  } else {
+    box.className="feedback no";
+    box.textContent="✗ 正确"+(SESSION.mode==="cn"?"释义":"单词")+"："+correct+(input?("　你写的是："+input):"");
+  }
+  document.getElementById("nextRow").classList.remove("hidden");
+  document.getElementById("qInput").disabled=true;
+}
+function nextWord(){
+  if(!SESSION) return;
+  SESSION.idx++;
+  if(SESSION.idx>=SESSION.total){ finishTest(); }
+  else renderQuestion();
+}
+
+/* 记录结果 */
+function recordResult(w, mark, mode, input){
+  var t = todayStr();
+  DB.daily[t] = DB.daily[t] || { best:{}, results:{} };
+  var prev = DB.daily[t].best[w.word];
+  var rank = {known:0, fuzzy:1, unknown:2};
+  if(prev===undefined || rank[mark]>rank[prev]) DB.daily[t].best[w.word]=mark;
+  if(!DB.daily[t].results[w.word]) DB.daily[t].results[w.word]={word:w.word, mark:mark, mode:mode, input:input};
+
+  var r = wordRec(w.word);
+  if(mark==="known"){
+    r.box = Math.min(6, r.box+1);
+    if(r.box>=6) r.status="known";
+    r.due = addDays(t, INTERVALS[r.box]);
+  } else {
+    r.box = 0; r.due = t; r.status="learning";
+  }
+  r.last = t; if(mark!=="known") r.wrong=(r.wrong||0)+1;
+
+  if(mark!=="known"){
+    var wr = DB.wrong[w.word] || {book:w.book,unit:w.unit,pos:w.pos,meaning:w.meaning,wrong:0,errors:[]};
+    wr.book=w.book; wr.unit=w.unit; wr.pos=w.pos; wr.meaning=w.meaning; wr.wrong=(wr.wrong||0)+1;
+    var label = mode==="cn" ? ("[义] "+input) : ("[拼] "+input);
+    if(!input) label = mode==="cn" ? "[义]（不认识）" : "[拼]（不认识）";
+    wr.errors = wr.errors||[];
+    var dup = wr.errors.some(function(e){ return e.label===label; });
+    if(!dup) wr.errors.push({label:label, date:t});
+    if(wr.errors.length>10) wr.errors = wr.errors.slice(-10);
+    DB.wrong[w.word]=wr;
+  } else if(DB.wrong[w.word]){
+    delete DB.wrong[w.word];
+  }
+  if(mark==="known") SESSION.correct++;
+  if(SESSION && SESSION.detail){
+    SESSION.detail.push({word:w.word, meaning:w.meaning, pos:w.pos||"", mark:mark, mode:mode, input:input});
+  }
+  saveDB();
+}
+function addDays(dateStr, n){
+  var d=new Date(dateStr+"T00:00:00"); d.setDate(d.getDate()+n);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+
+function finishTest(){
+  document.getElementById("testCard").classList.add("hidden");
+  var d = document.getElementById("testDone"); d.classList.remove("hidden");
+  var acc = Math.round(SESSION.correct/SESSION.total*100);
+  document.getElementById("doneSummary").innerHTML =
+    "本次 "+SESSION.total+" 词，答对 <b>"+SESSION.correct+"</b> 个（"+acc+"%）。<br>错词已自动进入错词集，明天会优先复习。";
+  // 最终再 flush 一次
+  if(syncReady) flushNow(false, function(ok){
+    document.getElementById("cloudNote").textContent = ok ? "✓ 已实时同步到老师看板。" : "⚠ 云端同步失败（网络问题），数据已存本地。";
+  });
+  else document.getElementById("cloudNote").textContent = "（已完成，数据已本地保存；云端默认开启同步，若失败请点右上角 ☰ 检查连接状态。）";
+  // 保存本轮明细，供结果总览「本轮测试记录」展示
+  DB.lastSession = { date: todayStr(), correct: SESSION.correct, total: SESSION.total, detail: SESSION.detail || [] };
+  saveDB();
+}
+
+/* ---------- 结果总览 ---------- */
+function show(view){
+  document.getElementById("tabHome").classList.toggle("active", view==="home");
+  document.getElementById("tabResult").classList.toggle("active", view==="result");
+  document.getElementById("home").classList.toggle("hidden", view!=="home");
+  document.getElementById("result").classList.toggle("hidden", view!=="result");
+  if(view==="home"){
+    document.getElementById("testCard").classList.add("hidden");   // 把残留的测试卡/完成卡一起收起来
+    document.getElementById("testDone").classList.add("hidden");
+    document.getElementById("homeForm").classList.remove("hidden"); // 恢复首页表单卡（proceedStartTest 时被隐藏过）
+    renderHome();
+  }
+  else {
+    // 关键修复：学生只在首页填了学号、没点"开始今日测试"就切到结果总览时，
+    // 也要把输入框里的学号“提交”下来（载入该学号本地数据 + 合并云端），否则结果页会一直提示"请先填写学号"
+    var nm = document.getElementById("nameInput");
+    var code = nm ? nm.value.trim() : "";
+    if(code) commitCode(code);
+    renderResult();
+  }
+}
+
+/* 把首页输入框里的学号“提交”为当前身份：切换本地数据，并在连云端时合并云端进度 */
+function commitCode(code){
+  var rnEl = document.getElementById("realNameInput");
+  var rn = rnEl ? rnEl.value.trim() : "";
+  if(code === DB.name){
+    if(rn){ DB.realName = rn; saveDB(); if(syncReady) flushNow(true); }
+    return;
+  }
+  switchCode(code);                       // 同步载入该学号本地数据（set DB.name）
+  if(rn){ DB.realName = rn; saveDB(); }
+  if(!syncReady) return;
+  studentsRef.child(safeKey(code)).once("value", function(snap){
+    var rec = snap.val();
+    if(rec && rec.realName && !DB.realName){ DB.realName = rec.realName; saveDB(); }
+    if(rec){ mergeCloudIntoLocal(rec); saveDB(); }
+    // 若此刻结果页仍开着，合并完再刷一次，确保跨设备进度即时可见
+    if(!document.getElementById("result").classList.contains("hidden")) renderResult();
+  });
+}
+
+function renderHome(){
+  try {
+  var nm = document.getElementById("nameInput");
+  var rn = document.getElementById("realNameInput");
+  // 学号输入框：永远保持用户上次主动填的值（点过『开始今日测试』才记），不主动回填——
+  // 这样打开链接默认空，避免"看起来有人在测 Emma05"的误用。rememberLastCode 由 startTest 调用。
+  // 真实姓名：若本端 DB 已激活该学号，回填；用户改过则保留（data-touched 标记）
+  if(rn && rn.dataset.touched !== "1"){ rn.value = DB.realName || ""; }
+  // 同步状态行（拆两段：路径 + 身份状态；同时显示上次同步时间；失败用红字醒目标记）
+  var ssd = document.getElementById("homeSyncState");
+  if(ssd){
+    var pathPart = syncReady ? ("☁ 已连云端 · 路径 " + currentPath + "/{学号}") : "☁ 未连接云端，请检查右上角 ☰ 面板里的连接状态。";
+    var idPart;
+    if(!syncReady){ idPart = ""; }
+    else if(DB.name){ idPart = "当前测试身份：" + DB.name + " · 已接触 " + Object.keys(DB.words).length + " / " + W.length + " 词"; }
+    else { idPart = "（未填学号）请先在上方输入学号，再点『开始今日测试』。"; }
+    // 注：已撤回「auto-fill input with last code」逻辑——打开链接输入框保持空，不显示『输入框里的 Emma05 没点开始测试』这种容易误读的提示。
+    var syncPart = lastSyncOk ? ("上次同步成功 · " + lastSyncTime) : (lastSyncOk===false ? ("⚠ 上次同步失败：" + (lastSyncErr||"未知错误") + " · 本地数据未上传，请检查网络或右上角 ☰ 面板。") : "");
+    ssd.innerHTML = '<div class="muted">' + pathPart + '</div>'
+      + (idPart ? ('<div style="margin-top:2px">' + idPart + '</div>') : '')
+      + (syncPart ? ('<div style="margin-top:2px;color:' + (lastSyncOk ? '#15803d' : '#b91c1c') + ';font-weight:600">' + syncPart + '</div>') : '');
+  }
+  var sel = document.getElementById("rangeSel");
+  if(!sel.options.length){
+    var opts = ['<option value="__all__">全部册（默认）</option>'].concat(
+      books().map(function(b){ return '<option value="'+b+'">'+b+'</option>'; }));
+    sel.innerHTML = opts.join("");
+  }
+  var due = Object.keys(DB.words).filter(function(k){ return DB.words[k].status!=="known" && DB.words[k].due<=todayStr(); }).length;
+  var fresh = W.length - Object.keys(DB.words).length;
+  var who;
+  if(DB.name){
+    who = "当前测试身份：" + DB.name + " · 已接触 " + Object.keys(DB.words).length + " / " + W.length + " 词";
+  } else {
+    // 打开链接的默认状态：输入框保持空，文案也不显示任何历史学号（避免暗示"系统已替你预选"）
+    who = "请先在上方填写学号（老师分配的专属代号），数据将按学号隔离保存。";
+  }
+  document.getElementById("dailyInfo").textContent = who + "　今日预计：到期复习 " + due + " 词 + 新词补足至 30。";
+  } catch(e){
+    // 渲染时即使有细微 JS 错误也不应导致"测试范围下拉空白"——下面是兜底二次填充
+    console.error("[wmb] renderHome fail:", e);
+    try {
+      var sel = document.getElementById("rangeSel");
+      if(sel && !sel.options.length){
+        sel.innerHTML = ['<option value="__all__">全部册（默认）</option>'].concat(
+          books().map(function(b){ return '<option value="'+b+'">'+b+'</option>'; })).join("");
+      }
+    } catch(_){}
+  }
+}
+
+function renderResult(){
+  // 0) 进入结果总览也"再 push 一次"——这是兜底：哪怕测试过程因网络抖动漏了推，这里也能补上
+  if(syncReady && DB.name){ try { flushNow(true); } catch(_){ } }
+
+  // ① 全班进度看板：可见性 + 数据渲染（无论是否有学号都先做；老师模式下保证看得到数据）
+  var cloudCard = document.getElementById("cloudCard");
+  var cloudLocked = document.getElementById("cloudLocked");
+  if(teacherMode){
+    if(cloudCard) cloudCard.style.display = "";
+    if(cloudLocked) cloudLocked.style.display = "none";
+    if(syncReady){
+      // 先用缓存同步渲染（避免表格空白闪烁），再主动按 key 各拉一次（兼容『list read 被禁』的 rules）
+      renderCloud(lastCloudVal);
+      pullAllKnownKeys();
+    } else {
+      document.getElementById("cloudList").innerHTML = '<div class="muted">未连接云端，请先在右上角 ☰ 启动同步。</div>';
+    }
+  } else {
+    if(cloudCard) cloudCard.style.display = "none";
+    if(cloudLocked) cloudLocked.style.display = "";
+  }
+
+  // ② 个人统计：没填学号时只显示空状态
+  if(!DB.name){
+    document.getElementById("myStats").innerHTML = '<div class="muted" style="grid-column:1/-1">请先到「今日测试」填写学号，再回来这里看自己的数据。</div>';
+    document.getElementById("syncState").textContent = "";
+    document.getElementById("wrongCount").textContent = "";
+    document.getElementById("wrongList").innerHTML = '<div class="muted">尚未填学号，暂无数据。</div>';
+    document.getElementById("knownCount").textContent = "";
+    document.getElementById("knownList").innerHTML = '<div class="muted">尚未填学号，暂无数据。</div>';
+    return;
+  }
+  var words = Object.keys(DB.words);
+  var known = words.filter(function(k){ return DB.words[k].box>0 && !DB.wrong[k]; }).length;
+  var learning = words.length - known;
+  var wrongN = Object.keys(DB.wrong).length;
+  document.getElementById("myStats").innerHTML =
+    stat(words.length, "已接触词") + stat(known, "已掌握") + stat(learning, "学习中") + stat(wrongN, "当前错词");
+  document.getElementById("syncState").textContent = syncReady ? ("云端同步：已连接 · 路径 "+currentPath+"（学号："+DB.name+"）") : "云端同步：未连接（本地模式）";
+
+  var keys = Object.keys(DB.wrong);
+  document.getElementById("wrongCount").textContent = keys.length? ("共 "+keys.length+" 个") : "";
+  if(!keys.length){ document.getElementById("wrongList").innerHTML='<div class="muted">暂无错词，保持住！</div>'; }
+  else {
+    document.getElementById("wrongList").innerHTML = '<table><tr><th>单词 · 音标</th><th>释义</th><th>出处</th><th>错误详情</th><th></th></tr>'+
+      keys.map(function(k){
+        var w=DB.wrong[k]; var m=WMAP[k]||{};
+        var ph = m.phonetic ? ('<div class="muted" style="font-family:Menlo,Consolas,monospace;font-size:12px">['+esc(m.phonetic)+']</div>') : '';
+        var speak = '<button type="button" class="speak-btn" onclick="WMB.speakWord(\''+escJs(k)+'\',\''+escJs(m.audio||"")+'\')">🔊</button>';
+        var errs=(w.errors||[]).map(function(e){
+          // 兼容性保险：e 可能是字符串、对象、null；统一把 label 转字符串
+          var raw = (e && typeof e === "object") ? (e.label || "") : (e == null ? "" : String(e));
+          return '<span class="err-word">'+esc(raw)+'</span>';
+        }).join("") || "—";
+        return '<tr><td><b>'+esc(k)+'</b> '+speak+ph+'<div class="muted">'+esc(w.pos||"")+'</div></td><td>'+esc(w.meaning||"")+
+          '</td><td class="muted">'+esc(w.book||"")+' · '+esc(w.unit||"")+'</td><td>'+errs+'<div class="muted">共错'+w.wrong+'次</div></td>'+
+          '<td><button class="btn-ghost btn-sm" data-k="'+esc(k)+'" onclick="WMB.clearWrong(this.dataset.k)">清除</button></td></tr>';
+      }).join("")+'</table>';
+  }
+
+  // 已掌握单词列表：已答对过(box>0)且不在错词集中的单词（与错词集天然互斥，因为错词集里的词 box=0）
+  var knownKeys = words.filter(function(k){ var r=DB.words[k]; return r && r.box>0 && !DB.wrong[k]; })
+                       .sort(function(a,b){ return (DB.words[b].box-DB.words[a].box) || a.localeCompare(b); });
+  document.getElementById("knownCount").textContent = knownKeys.length? ("共 "+knownKeys.length+" 个") : "";
+  if(!knownKeys.length){ document.getElementById("knownList").innerHTML='<div class="muted">还没有已掌握的单词，加油！</div>'; }
+  else {
+    document.getElementById("knownList").innerHTML = '<table><tr><th>单词 · 音标</th><th>释义</th><th>出处</th><th>关卡</th></tr>'+
+      knownKeys.map(function(k){
+        var r = DB.words[k]; var m = WMAP[k] || {};
+        var ph = m.phonetic ? ('<div class="muted" style="font-family:Menlo,Consolas,monospace;font-size:12px">['+esc(m.phonetic)+']</div>') : '';
+        var speak = '<button type="button" class="speak-btn" onclick="WMB.speakWord(\''+escJs(k)+'\',\''+escJs(m.audio||"")+'\')">🔊</button>';
+        var grad = r.box>=6 ? ' <span class="muted">（已毕业）</span>' : '';
+        return '<tr><td><b>'+esc(k)+'</b> '+speak+ph+'<div class="muted">'+esc(m.pos||"")+'</div></td><td>'+esc(m.meaning||"")+
+          '</td><td class="muted">'+esc(m.book||"")+' · '+esc(m.unit||"")+'</td><td>'+r.box+'/6'+grad+'</td></tr>';
+      }).join("")+'</table>';
+  }
+  // 全班看板的可见性与刷新已在函数开头统一处理（老师模式始终能看到，不需要在每条路径重复）
+}
+
+function stat(n,label){ return '<div class="stat"><b>'+n+'</b><span>'+label+'</span></div>'; }
+
+/* =========================================================
+   云端同步：Firebase RTDB，路径 rooms/{room}/students/{name}
+   实时监听 + 自动推送（每题答完即 flush）
+   ========================================================= */
+var fbApp = null, fbDb = null;
+var studentsRef = null;        // 监听整个房间所有学生
+var syncReady = false;         // 是否已建立连接
+var currentPath = "";          // 当前 rooms/{room}/students
+var lastCloudVal = {};         // 最近一次 Firebase 推过来的全班快照（缓存以供结果页同步渲染）
+// 单词Go! 默认云端配置（写死，老师可在界面改）
+var DEFAULT_URL = "https://emma-worksheet-default-rtdb.asia-southeast1.firebasedatabase.app/";
+var DEFAULT_ROOM = "Vocabworksheet";
+var TEACHER_PIN = "teacherEmma";   // 老师模式解锁口令
+var teacherMode = false;           // 当前是否处于老师模式
+var cfg = { url:"", room:"" }; // 当前配置
+// 上一次 flushNow 的结果（用于首页同步状态行的醒目标记与排查）：true/false/null（未尝试）
+var lastSyncOk = null;
+var lastSyncTime = "-";
+var lastSyncErr = "";
+// 设备指纹：用于区分“同名但是不是同一台设备”——不同设备同名才提示冲突
+var deviceId = (function(){
+  var id = localStorage.getItem("wmb_device_id");
+  if(!id){ id = "d"+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+    localStorage.setItem("wmb_device_id", id); }
+  return id;
+})();
+
+function loadCfg(){
+  try { cfg = JSON.parse(localStorage.getItem("wmb_sync_cfg")||"{}") || {}; } catch(e){ cfg={}; }
+  cfg.url = cfg.url || DEFAULT_URL; cfg.room = cfg.room || DEFAULT_ROOM;
+  if(cfg.url) document.getElementById("cfgUrl").value = cfg.url;
+  if(cfg.room) document.getElementById("cfgRoom").value = cfg.room;
+}
+function saveCfg(url, room){
+  cfg.url = url; cfg.room = room;
+  localStorage.setItem("wmb_sync_cfg", JSON.stringify(cfg));
+}
+
+/* ---------- 老师 / 学生模式（PIN 解锁） ---------- */
+function loadTeacherMode(){
+  teacherMode = (localStorage.getItem("wmb_teacher_mode")==="1");
+  applyTeacherUI();
+}
+function applyTeacherUI(){
+  var badge = document.getElementById("lockBadge");
+  var btn = document.getElementById("btnTeacher");
+  var url = document.getElementById("cfgUrl");
+  var room = document.getElementById("cfgRoom");
+  if(teacherMode){
+    url.disabled=false; room.disabled=false;
+    badge.textContent="🔓 老师模式（可修改配置）";
+    btn.textContent="🔒 退出老师模式";
+  } else {
+    url.disabled=true; room.disabled=true;
+    badge.textContent="🔒 学生模式（配置已锁定）";
+    btn.textContent="🔧 老师设置";
+  }
+}
+function toggleTeacher(){
+  if(teacherMode){
+    if(!confirm("退出老师模式？配置将重新锁定。")) return;
+    teacherMode=false;
+    localStorage.removeItem("wmb_teacher_mode");
+    applyTeacherUI();
+    if(!document.getElementById("result").classList.contains("hidden")) renderResult(); // 退出后立即隐藏全班看板
+    return;
+  }
+  var pin = prompt("请输入老师 PIN：");
+  if(pin===null) return;            // 取消
+  if(pin===TEACHER_PIN){
+    teacherMode=true;
+    localStorage.setItem("wmb_teacher_mode","1");
+    applyTeacherUI();
+    if(!document.getElementById("result").classList.contains("hidden")) renderResult(); // 解锁后立即显示全班看板
+  } else {
+    alert("PIN 错误，无法进入老师模式。");
+  }
+}
+
+function setStatus(kind, msg){
+  var el = document.getElementById("syncStatus");
+  el.className = kind;
+  el.innerHTML = '<span class="kind">'+(kind==="ok"?"已连接":kind==="err"?"错误":kind==="loading"?"连接中…":"未连接")+'</span><span class="msg">'+(msg?("· "+msg):"")+'</span>';
+}
+
+function safeKey(s){ return (s||"anon").replace(/[.$#\[\]\/]/g,"_"); }
+
+/* 老师模式「学号速查」列表：默认 Emma01..Emma10，老师可在右上角 ☰ 面板里自定义增删
+   由于 RTDB rules 通常限制『不允许父节点 list read』，必须用『按 key 单读』的方式拼出全班看板。
+   —— 单 key 公开读写没问题（已验证），所以这里把所有"轮询"动作都改成 per-key once。 */
+var DEFAULT_WATCH_KEYS = ["Emma01","Emma02","Emma03","Emma04","Emma05","Emma06","Emma07","Emma08","Emma09","Emma10","Emma11","Emma12"];
+function loadWatchKeys(){
+  try {
+    var s = localStorage.getItem("wmb_watch_keys");
+    if(s){ var arr = JSON.parse(s); if(Array.isArray(arr) && arr.length) return arr; }
+  } catch(e){}
+  return DEFAULT_WATCH_KEYS.slice();
+}
+function saveWatchKeys(arr){
+  try { localStorage.setItem("wmb_watch_keys", JSON.stringify(arr.filter(function(x){return !!x;}))); } catch(e){}
+}
+var watchKeys = loadWatchKeys();
+
+/* 把 N 个学号一次性各拉一次，单 key 读，避开 list permission denied */
+function pullAllKnownKeys(cbAll){
+  if(!syncReady || !studentsRef){ if(cbAll) cbAll({}); return; }
+  var keys = loadWatchKeys();
+  if(!keys.length){ lastCloudVal={}; renderCloud(lastCloudVal); if(cbAll) cbAll({}); return; }
+  var combined = {};
+  var done = 0;
+  function maybeFinish(){
+    done++;
+    if(done >= keys.length){
+      lastCloudVal = combined;
+      renderCloud(lastCloudVal);
+      var t = new Date().toLocaleTimeString();
+      var n = Object.keys(combined).length;
+      var hint = "实时同步中（最后轮询 " + t + " · " + n + " 人命中 · 监听 " + keys.length + " 个常见学号）";
+      var el = document.getElementById("cloudHint");
+      if(el) el.textContent = hint;
+      if(cbAll) cbAll(combined);
+    }
+  }
+  keys.forEach(function(k){
+    var ck = safeKey(k);
+    studentsRef.child(ck).once("value", function(snap){
+      var v = snap.val();
+      if(v){ combined[k] = v; }
+      maybeFinish();
+    }, function(){
+      // 单 key 读失败不影响其它 key
+      maybeFinish();
+    });
+  });
+}
+
+/* 全班看板 8s 兜底轮询：仅老师模式开启，按学号逐个单读，兼容『list read 被禁』的 rules
+   （flushNow 成功后会自动立刻拉一次，所以这里 8s 兜底避免 10 个 WebSocket 高频打 Firebase） */
+var refreshTimer = null;
+function startCloudPolling(){
+  if(refreshTimer) return;
+  refreshTimer = setInterval(function(){
+    if(teacherMode && syncReady){ pullAllKnownKeys(); }
+  }, 8000);
+}
+function stopCloudPolling(){ if(refreshTimer){ clearInterval(refreshTimer); refreshTimer=null; } }
+
+function startConnect(){
+  if(!cfg.url || !cfg.room){ setStatus("err","请先填写数据库地址和房间口令"); return; }
+  if(cfg.url.indexOf(".firebasedatabase.app")<0 && cfg.url.indexOf(".firebaseio.com")<0){
+    setStatus("err","地址应以 .firebasedatabase.app 结尾"); return;
+  }
+  setStatus("loading","正在初始化…");
+  try {
+    if(typeof firebase==="undefined"){
+      setStatus("err","Firebase SDK 未加载（检查 lib/ 目录）"); return;
+    }
+    if(!fbApp){ fbApp = firebase.initializeApp({ databaseURL: cfg.url }); fbDb = firebase.database(); }
+    currentPath = "rooms/"+cfg.room+"/students";
+    studentsRef = fbDb.ref(currentPath);
+    // 关键：原来用 studentsRef.on("value") 监听整节点——会被『不允许 list read』的 rules 直接拒绝。
+    // 改为：完全不订阅整节点，所有看板数据按 key 单读（pullAllKnownKeys）。
+    syncReady = true;
+    lastSyncOk = null; lastSyncErr = "";
+    var t = new Date().toLocaleTimeString();
+    setStatus("ok","已连接 · "+t);
+    document.getElementById("syncPath").textContent = "本端同步路径："+currentPath+"/{学号}";
+    document.getElementById("cloudHint").textContent = "实时同步中（最后更新 "+t+"）";
+    document.getElementById("homeSyncState").textContent = "☁ 已连云端 · 路径 " + currentPath + "/{学号} · 最后 " + t;
+    // 首次连接也把当前数据推一次（如有 DB.name）；失败也会通过 lastSyncOk 反映到状态行
+    if(DB.name){ flushNow(false); }
+    else { try { renderHome(); } catch(_){ } }   // 让同步行刷新（避免显示上一次残留文案）
+    // 老师模式：立刻按学号逐个拉一次，并把监听交给轮询
+    if(teacherMode){ pullAllKnownKeys(); }
+    startCloudPolling();
+  } catch(e){
+    setStatus("err", String(e.message||e));
+  }
+}
+
+function saveAndConnect(){
+  var url = document.getElementById("cfgUrl").value.trim();
+  var room = document.getElementById("cfgRoom").value.trim();
+  if(!url || !room){ setStatus("err","请填写完整"); return; }
+  saveCfg(url, room);
+  startConnect();
+}
+
+function buildPayload(){
+  var words = Object.keys(DB.words);
+  var known = words.filter(function(k){ return DB.words[k].status==="known"; }).length;
+  var wrongKeys = Object.keys(DB.wrong);
+  var wrong = wrongKeys.map(function(k){
+    var w=DB.wrong[k];
+    return {
+      word:k, pos:w.pos, meaning:w.meaning, wrong:w.wrong,
+      // 错词历史记录：本端格式 {label, date}（line 587）；兼容老格式（字符串）
+      errors:(w.errors||[]).map(function(e){
+        return (e && typeof e === "object")
+          ? { label: e.label, date: e.date || "" }
+          : { label: String(e||""), date: "" };
+      })
+    };
+  });
+  var wordsDetail = {};
+  words.forEach(function(k){
+    var w = DB.words[k] || {};
+    wordsDetail[k] = { box:w.box||0, due:w.due||"", last:w.last||"", wrong:w.wrong||0, status:w.status||"new" };
+  });
+  return {
+    name: DB.name || "anon",
+    realName: DB.realName || "",
+    code: DB.name || "anon",
+    deviceId: deviceId,
+    updated: Date.now(),
+    touched: words.length,
+    known: known,
+    wrongCount: wrongKeys.length,
+    wrong: wrong,
+    words: wordsDetail,   // 完整 SRS 状态，供老师详情页查看每个单词的关卡/到期
+    daily: DB.daily
+  };
+}
+
+function flushNow(silent, cb){
+  if(!syncReady || !fbDb || !DB.name){ if(cb) cb(false); return; }
+  var key = safeKey(DB.name);
+  var ref = fbDb.ref(currentPath+"/"+key);
+  ref.set(buildPayload())
+    .then(function(){
+      var t = new Date().toLocaleTimeString();
+      document.getElementById("cloudHint").textContent = "实时同步中（最后更新 "+t+"）";
+      lastSyncOk = true; lastSyncTime = t; lastSyncErr = "";
+      // 首页若可见，把状态行也即时刷一下（包含"上次同步成功时间"）
+      if(!document.getElementById("home").classList.contains("hidden")) renderHome();
+      // 老师模式下，写入成功后立刻拉一次全班看板，避免 5s 轮询延迟——学生答题，老师能秒看到
+      if(teacherMode){ try { pullAllKnownKeys(); } catch(_){ } }
+      if(!silent) setStatus("ok","已同步 · "+t);
+      if(cb) cb(true);
+    })
+    .catch(function(e){
+      var msg = (e && (e.message||String(e))) || "未知错误";
+      lastSyncOk = false; lastSyncTime = new Date().toLocaleTimeString(); lastSyncErr = msg;
+      console.warn("[wmb] flush failed:", e);
+      try {
+        // 失败时在首页同步行就地提示（无需展开 ☰ 也能看见）
+        if(!document.getElementById("home").classList.contains("hidden")) renderHome();
+      } catch(_){}
+      setStatus("err","同步失败："+msg);
+      if(cb) cb(false);
+    });
+}
+
+function startCloudListener(){
+  if(!syncReady) return;
+  // 已经在 startConnect 时注册过了；如果换了路径/重连会重新注册
+}
+
+function refreshCloud(){
+  if(!syncReady){ document.getElementById("cloudList").innerHTML='<div class="muted">未连接云端，请先在上方填地址并启动同步。</div>'; return; }
+  pullAllKnownKeys();
+}
+
+function renderCloud(val){
+  var box = document.getElementById("cloudList");
+  if(!box) return;
+  var keys = Object.keys(val||{});
+  var watched = loadWatchKeys();
+  var extra = "";
+  if(teacherMode){
+    // 老师在面板里自定义要监听的学号（默认 Emma01..Emma10）；便于新学号加入
+    extra += '<div class="muted" style="margin:8px 0 4px">监听了 '+watched.length+' 个常见学号：'
+      + watched.map(function(k){return '<span class="tag" style="margin-right:4px">'+esc(k)+'</span>';}).join("")
+      + '  <button class="btn-ghost btn-sm" type="button" onclick="WMB.openWatchKeys()">＋ 增删</button></div>';
+  }
+  if(!keys.length){
+    box.innerHTML = extra + '<div class="muted">已监听的 '+watched.length+' 个常见学号里暂无数据，请确认该学号已完成测试；如需监听更多学号请点上面「＋ 增删」。</div>';
+    return;
+  }
+  var arr = keys.map(function(k){ return Object.assign({_k:k}, val[k]); })
+    .sort(function(a,b){ return (b.updated||0)-(a.updated||0); });
+  var today = new Date(); var ymd = today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+  box.innerHTML = extra + arr.map(function(s){
+    var wrongList = s.wrong || [];
+    var codeName = esc(s.code || s.name || s._k || "匿名");
+    var realPart = (s.realName||"").trim()
+      ? ' <span class="real">· ' + esc(s.realName) + '</span>'
+      : "";
+    var time = s.updated ? new Date(s.updated).toLocaleTimeString() : "-";
+    var date = s.updated ? new Date(s.updated).toLocaleDateString() : "";
+    var acc = s.touched? Math.round((s.known||0)/s.touched*100) : 0;
+    // 错词预览：最多 6 个；末尾给"查看详情"链接
+    var preview = wrongList.slice(0,6).map(function(w){
+      var pos = w.pos ? '['+esc(w.pos)+'] ' : '';
+      var meaning = w.meaning ? '<span class="muted">' + pos + esc(w.meaning) + '</span> ' : "";
+      var errs = (w.errors||[]).slice(0,3).map(function(e){
+        // 兼容两种来源：(a) 新数据 {label,date}，(b) 老数据 纯字符串
+        var label = (e && typeof e === 'object') ? esc(e.label || "") : esc(String(e||""));
+        return '<span class="err-word">→ ' + label + '</span>';
+      }).join("");
+      return '<div><b>' + esc(w.word) + '</b> ' + meaning + errs + '</div>';
+    }).join("");
+    var previewBlock = wrongList.length
+      ? ('<div class="stu-preview">' + preview + '<a class="more" data-k="' + esc(s._k) + '" onclick="WMB.openStudentDetail(this.dataset.k)">… 全部 ' + wrongList.length + ' 个错词 + 完整测试记录 →</a></div>')
+      : '<div class="muted" style="margin-top:6px">🎉 暂无错词</div>';
+    // "到期待复习"：基于云端同步过来的 SRS 字段
+    var dueCount = 0;
+    try {
+      dueCount = Object.keys(s.words||{}).filter(function(k){
+        var w = s.words[k] || {};
+        return (w.status !== "known") && ((w.due||"") <= ymd);
+      }).length;
+    } catch(_) {}
+    return '' +
+      '<div class="stu" data-k="' + esc(s._k) + '">' +
+        '<div class="stu-head">' +
+          '<div class="stu-name"><h4 style="margin:0">' + codeName + realPart + '</h4></div>' +
+          '<div class="muted" style="font-size:12px">' + esc(date) + ' ' + esc(time) + '</div>' +
+        '</div>' +
+        '<div class="stu-stats">' +
+          '<span class="tag">接触 ' + (s.touched||0) + '</span>' +
+          '<span class="tag ok">掌握 ' + (s.known||0) + '（' + acc + '%）</span>' +
+          '<span class="tag bad">错词 ' + (s.wrongCount||0) + '</span>' +
+          '<span class="tag">到期待复习 ' + dueCount + '</span>' +
+        '</div>' +
+        previewBlock +
+        '<div class="stu-actions">' +
+          '<button class="btn-ghost btn-sm" data-k="' + esc(s._k) + '" onclick="WMB.openStudentDetail(this.dataset.k)">📊 查看完整详情</button>' +
+        '</div>' +
+      '</div>';
+  }).join("");
+}
+
+/* 老师模式：增删 watch key 的小弹窗（prompt/confirm 实现，不引入新样式） */
+function openWatchKeys(){
+  if(!teacherMode){ alert("请先开启老师模式（右上角 🔧 → 输入 PIN）"); return; }
+  var arr = loadWatchKeys();
+  var cur = arr.join(", ");
+  var inp = prompt("输入要监听的学号列表（英文逗号分隔，例如：Emma01, Emma02, Bob）：", cur);
+  if(inp === null) return;
+  var list = inp.split(/[,,]/).map(function(s){ return s.trim(); }).filter(function(s){ return !!s; });
+  if(!list.length){ alert("至少保留一个学号"); return; }
+  saveWatchKeys(list);
+  watchKeys = list.slice();
+  pullAllKnownKeys();
+}
+
+/* ---------- 工具 ---------- */
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function escJs(s){ return String(s==null?"":s).replace(/['\\]/g,function(c){
+  return {"'":"\\'","\\":"\\\\"}[c]; }); }
+/* 发音：词典 mp3 优先，加载/播放失败 → 有道 TTS 兜底（确保任何单词都能发音）；两者都失败再用系统 TTS */
+function speakWord(word, audioUrl){
+  // 1) 拼一个 youdao TTS url 兜底用（每个 word 都有）
+  var youdaoUrl = "https://dict.youdao.com/dictvoice?audio="+encodeURIComponent(word)+"&type=2";
+
+  function tryNetwork(url, onFail){
+    try {
+      var a = new Audio(url);
+      a.onended = function(){};
+      a.onerror = function(){ onFail(); };
+      var p = a.play();
+      if(p && p.catch) p.catch(function(){ onFail(); });
+    } catch(e){ onFail(); }
+  }
+
+  // 2) audioUrl 不全（dictapi 没拿到）→ 试有道
+  if(!audioUrl){
+    if(!('speechSynthesis' in window)){ tryNetwork(youdaoUrl, function(){}); return; }
+    // 并行：有道 + 系统 TTS（有道网络慢时更快出声）
+    tryNetwork(youdaoUrl, function(){ webSpeechSpeak(word); });
+    return;
+  }
+  // 3) 有 audioUrl：尝试播放；失败则降级有道，系统 TTS 兜底
+  try {
+    var a = new Audio(audioUrl);
+    a.onended = function(){};
+    a.onerror = function(){ tryNetwork(youdaoUrl, function(){ webSpeechSpeak(word); }); };
+    var p = a.play();
+    if(p && p.catch) p.catch(function(){ tryNetwork(youdaoUrl, function(){ webSpeechSpeak(word); }); });
+  } catch(e){
+    tryNetwork(youdaoUrl, function(){ webSpeechSpeak(word); });
+  }
+}
+function webSpeechSpeak(word){
+  try {
+    if(!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(word);
+    u.lang = "en-US";
+    u.rate = 0.85;
+    u.pitch = 1.0;
+    window.speechSynthesis.speak(u);
+  } catch(e){}
+}
+function clearWrong(k){
+  delete DB.wrong[k];                                   // 从错词集移除
+  var r = DB.words[k] || (DB.words[k]={box:0,due:todayStr(),last:"",wrong:0,status:"new"});
+  r.status="known"; r.box=6; r.due=addDays(todayStr(),3650); r.last=todayStr(); // 归入已掌握，并推远复习计划
+  saveDB(); renderResult();
+}
+
+
+function exportJSON(){ var b=new Blob([JSON.stringify(DB)],{type:"application/json"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="wmb_progress.json"; a.click(); }
+function importJSON(e){ var f=e.target.files[0]; if(!f) return; var rd=new FileReader();
+  rd.onload=function(){ try{ DB=JSON.parse(rd.result); DB.words=DB.words||{}; DB.daily=DB.daily||{}; DB.wrong=DB.wrong||{}; saveDB();
+    if(DB.name) document.getElementById("nameInput").value=DB.name; renderResult(); alert("导入成功"); }
+  catch(err){ alert("文件格式错误"); } }; rd.readAsText(f); }
+
+/* ---------- 启动 ---------- */
+document.getElementById("btnSyncStart").onclick = startConnect;
+document.getElementById("btnSyncSave").onclick = saveAndConnect;
+document.getElementById("btnSyncFlush").onclick = function(){ flushNow(false); };
+document.getElementById("btnTeacher").onclick = toggleTeacher;
+
+// 右上角折叠：☰ 显示面板 → 点标题展开表单
+document.getElementById("syncToggle").onclick = function(){
+  document.getElementById("syncPanel").classList.toggle("hidden");
+};
+document.getElementById("syncPanelHead").onclick = function(){
+  var body = document.getElementById("syncPanelBody");
+  body.classList.toggle("hidden");
+  this.classList.toggle("open");
+};
+
+loadCfg();
+loadTeacherMode();
+// 如果之前已有配置，自动连接
+if(cfg.url && cfg.room) startConnect();
+
+/* 学生详情弹层：从 lastCloudVal 取一份完整数据，按"错词 / 答对词 / 全部测试词"分类列出
+ * 只读展示，不修改 DB、不会写回云端；为节省流量从内存里直接取，没有再 once 一次。
+ */
+function openStudentDetail(code){
+  var modal = document.getElementById("stuModal");
+  var body  = document.getElementById("stuModalBody");
+  var title = document.getElementById("stuModalTitle");
+  var s = (lastCloudVal && lastCloudVal[code]) || {};
+  // 合并"学生端当前本机的最新数据"（更及时；如果老师页面打开时学生正好刷新）——
+  // 仅在 code 等于当前 DB.name 且本地有 words 时补一行，避免把不同学号的本地数据塞进去
+  var liveExtra = "";
+  if(DB.name && DB.name === code && Object.keys(DB.words||{}).length){
+    var liveKnown = Object.keys(DB.words).filter(function(k){ return DB.words[k].status==="known"; }).length;
+    var liveWrong = Object.keys(DB.wrong||{}).length;
+    liveExtra = '<div class="muted" style="background:#fef9c3;padding:6px 10px;border-radius:6px;margin-bottom:10px;font-size:12px">📡 当前本机正在测这位学生（已接触 '+Object.keys(DB.words).length+' · 掌握 '+liveKnown+' · 错词 '+liveWrong+'），下方云端数据稍晚一点会同步过来。</div>';
+  }
+  var displayCode = esc(s.code || code);
+  var displayReal = (s.realName||"").trim() ? ' · ' + esc(s.realName) : '';
+  title.innerHTML = '📊 ' + displayCode + displayReal + ' · 完整学习记录';
+  if(!s || !Object.keys(s).length){
+    body.innerHTML = '<div class="empty">暂无该学号的云端数据。请确认已登录同步、且该学生已完成至少一次测试。</div>';
+    modal.showModal();
+    return;
+  }
+  var wrong = (s.wrong||[]).slice().sort(function(a,b){
+    return (b.wrong||0)-(a.wrong||0) || a.word.localeCompare(b.word);
+  });
+  var allWordKeys = Object.keys(s.words||{});
+  var wrongSet = {}; wrong.forEach(function(w){ wrongSet[w.word]=1; });
+  // "答对词" = 已接触且不在错词集里；按"掌握进度从高到低"
+  var passed = allWordKeys.filter(function(k){ return !wrongSet[k]; }).map(function(k){
+    var w = s.words[k] || {};
+    return Object.assign({word:k}, w);
+  }).sort(function(a,b){ return (b.box||0)-(a.box||0) || a.word.localeCompare(b.word); });
+  // 全部测试词（错 + 对），按时间
+  var allTouched = allWordKeys.slice().sort(function(a,b){
+    return (s.words[b] && s.words[b].last || "").localeCompare(s.words[b] && s.words[b].last || "");
+  });
+  var ymd = new Date(); var ymdStr = ymd.getFullYear()+"-"+String(ymd.getMonth()+1).padStart(2,"0")+"-"+String(ymd.getDate()).padStart(2,"0");
+  var dueCount = allWordKeys.filter(function(k){
+    var w = s.words[k]||{};
+    return (w.status!=="known") && ((w.due||"") <= ymdStr);
+  }).length;
+  // 测过的天数（基于 daily 字段）
+  var dailyDays = Object.keys(s.daily||{}).sort();
+  var testStreak = dailyDays.filter(function(d){ return d <= ymdStr; }).length;
+
+  function wrongSection(){
+    if(!wrong.length) return '<div class="empty">🎉 暂无错词，继续保持！</div>';
+    return wrong.map(function(w){
+      var pos = w.pos ? '['+esc(w.pos)+'] ' : '';
+      var meaning = w.meaning ? pos + esc(w.meaning) : "";
+      var errs = (w.errors||[]).map(function(e){
+        // 兼容两种格式：(a) 老格式：纯字符串，(b) 新格式：{label, date}（注意是 date 不是 at！）
+        var label, ts, raw;
+        if(e && typeof e === 'object'){
+          raw = e.label || "";
+          ts  = e.date || "";
+        } else {
+          raw = String(e == null ? "" : e);
+          ts  = "";
+        }
+        var labelHtml = esc(raw);
+        var atHtml = "";
+        if(ts){
+          var d = new Date(ts);
+          // 仅在 ts 是合法日期字符串（'YYYY-MM-DD'）时才展示；纯数字/missing 视为"未记录具体时间"
+          if(!isNaN(d.getTime()) && /\d{4}-\d{2}-\d{2}/.test(ts)){
+            atHtml = ' · ' + esc(d.toLocaleDateString('zh-CN'));
+          }
+        }
+        return '<span class="lbl">' + labelHtml + atHtml + '</span>';
+      }).join("") || '<span class="muted">（无错误样本）</span>';
+      return '' +
+        '<div class="err-row">' +
+          '<span class="word">' + esc(w.word) + '</span>' +
+          (meaning ? '<span class="meaning">— ' + meaning + '</span>' : '') +
+          '<div style="margin-top:2px;color:var(--muted);font-size:12px">错 ' + (w.wrong||0) + ' 次</div>' +
+          '<div class="error-list">' + errs + '</div>' +
+        '</div>';
+    }).join("");
+  }
+  function passedSection(){
+    if(!passed.length) return '<div class="empty">尚无答对记录。</div>';
+    return passed.map(function(w){
+      var level = (w.box||0);
+      var levelLabel = level >= 6 ? '👑 已毕业（关卡 6）' : '关卡 ' + level + '/6';
+      var statusLabel = (w.status==='known') ? '已毕业' : '学习中';
+      var last = w.last ? '最近复习 '+esc(w.last) : '仅接触过';
+      return '<div class="ok-row"><span><span class="word">' + esc(w.word) + '</span> <span class="muted">' + esc(levelLabel) + '</span></span><span class="meta">' + statusLabel + ' · ' + last + '</span></div>';
+    }).join("");
+  }
+  var summary =
+    '<div class="row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">' +
+      statHtml(s.touched||0, "已接触词") +
+      statHtml(s.known||0, "已掌握") +
+      statHtml(s.wrongCount||0, "当前错词") +
+      statHtml(dueCount, "今日待复习") +
+    '</div>' +
+    '<div class="muted" style="margin-bottom:12px">' +
+      '共答过 ' + testStreak + ' 天测试 · 最近更新 ' + (s.updated? new Date(s.updated).toLocaleString('zh-CN',{hour12:false}) : '-') +
+      ' · 设备 ID: ' + esc((s.deviceId||"-").slice(0,12)) +
+    '</div>';
+
+  body.innerHTML = liveExtra + summary
+    + '<h4>📕 全部错词（' + wrong.length + '）— 每条含具体怎么答错</h4>'
+    + wrongSection()
+    + '<h4>✅ 答对词（' + passed.length + '）— 含关卡 / 毕业状态 / 最近复习</h4>'
+    + passedSection()
+    + '<h4>📚 全部已接触词（' + allTouched.length + '）</h4>'
+    + '<div style="font-size:12px;color:var(--muted);line-height:1.7;max-height:160px;overflow-y:auto;background:#f8fafc;padding:8px 10px;border-radius:8px">' +
+        allTouched.map(function(k){
+          var w = s.words[k]||{};
+          var tag = wrongSet[k] ? '<span style="color:var(--bad)">错</span>' : '<span style="color:#166534">对</span>';
+          return tag + ' ' + esc(k) + ' <span class="muted">L'+(w.box||0)+'</span>';
+        }).join(' · ')
+    + '</div>';
+
+  modal.showModal();
+  // 顺便把"在该 box 里滚到顶部"以免长列表滚动到底
+  body.scrollTop = 0;
+}
+
+function statHtml(n, label){
+  return '<div class="stat"><b>' + n + '</b><span>' + label + '</span></div>';
+}
+
+window.WMB = {
+  show:show, startTest:startTest, submitAnswer:submitAnswer, markUnknown:markUnknown,
+  nextWord:nextWord, clearWrong:clearWrong, exportJSON:exportJSON, importJSON:importJSON,
+  refreshCloud:refreshCloud, speakWord:speakWord, openWatchKeys:openWatchKeys,
+  openStudentDetail:openStudentDetail
+};
+renderHome();
+</script>
+</body>
+</html>
